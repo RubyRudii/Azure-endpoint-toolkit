@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  powershell:
+    name: Lint and test (PowerShell)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install modules
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          $modules = @(
+            @{ Name = 'Pester'; MinimumVersion = '5.5.0' }
+            @{ Name = 'PSScriptAnalyzer'; MinimumVersion = '1.22.0' }
+            @{ Name = 'Microsoft.Graph.Authentication'; MinimumVersion = '2.0.0' }
+          )
+          foreach ($m in $modules) {
+            if (-not (Get-Module -ListAvailable $m.Name | Where-Object Version -ge $m.MinimumVersion)) {
+              Install-Module @m -Scope CurrentUser -Force -SkipPublisherCheck
+            }
+          }
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $results = foreach ($path in 'src', 'infra', 'runbooks', 'examples') {
+            Invoke-ScriptAnalyzer -Path $path -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          }
+          $results | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message
+          if ($results | Where-Object Severity -in 'Error', 'Warning') {
+            throw "PSScriptAnalyzer found $(@($results).Count) issue(s)."
+          }
+
+      - name: Pester
+        shell: pwsh
+        run: |
+          $config = New-PesterConfiguration
+          $config.Run.Path = './tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          $config.TestResult.Enabled = $true
+          $config.TestResult.OutputPath = 'test-results.xml'
+          Invoke-Pester -Configuration $config
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+
+  bicep:
+    name: Build and lint (Bicep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bicep build
+        run: |
+          az bicep install
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep lint --file infra/main.bicep

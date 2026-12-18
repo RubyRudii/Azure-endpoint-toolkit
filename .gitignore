@@ -1,0 +1,18 @@
+# Generated reports - may contain real tenant data, never commit them
+reports/
+examples/output/
+*.csv
+*.json
+
+# Test output
+test-results.xml
+TestResults/
+
+# Bicep build output
+infra/*.json
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
