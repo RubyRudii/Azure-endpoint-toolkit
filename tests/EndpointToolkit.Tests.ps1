@@ -72,7 +72,7 @@ Describe 'ConvertTo-UtcDateTime' {
     }
 
     It 'accepts DateTime values' {
-        $result = InModuleScope EndpointToolkit { ConvertTo-UtcDateTime -Value ([datetime]::new(2026, 3, 1, 12, 0, 0, 'Utc')) }
+        $result = InModuleScope EndpointToolkit { ConvertTo-UtcDateTime -Value ([datetime]::new(2026, 3, 1, 12, 0, 0, [System.DateTimeKind]::Utc)) }
         $result.Day | Should -Be 1
     }
 }
@@ -175,7 +175,7 @@ Describe 'Invoke-DeviceRetire' {
 Describe 'Export-ToolkitReport' {
     BeforeAll {
         $script:rows = @(
-            [pscustomobject]@{ DeviceName = 'A'; ComplianceState = 'compliant'; LastSyncDateTime = [datetime]::new(2026, 1, 2, 3, 4, 5, 'Utc') }
+            [pscustomobject]@{ DeviceName = 'A'; ComplianceState = 'compliant'; LastSyncDateTime = [datetime]::new(2026, 1, 2, 3, 4, 5, [System.DateTimeKind]::Utc) }
             [pscustomobject]@{ DeviceName = '<script>alert(1)</script>'; ComplianceState = 'noncompliant'; LastSyncDateTime = $null }
         )
     }
